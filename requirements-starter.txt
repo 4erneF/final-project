@@ -1,0 +1,9 @@
+# stub_calendar/
+fastapi>=0.100,<1
+pydantic>=2,<3
+uvicorn
+
+# tests/acceptance/
+httpx
+pytest
+pytest-asyncio
