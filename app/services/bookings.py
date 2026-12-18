@@ -12,7 +12,7 @@ from app.schemas import BookingList, BookingResponse, Pagination
 MOSCOW = timezone(timedelta(hours=3))
 
 
-def validate_time(data):
+def validate_time(data, working):
     start = data.starts_at.astimezone(MOSCOW)
     if start <= datetime.now(MOSCOW):
         raise InvalidBooking("starts_at", "Время начала должно быть в будущем")
@@ -20,11 +20,13 @@ def validate_time(data):
         raise InvalidBooking("starts_at", "Начало должно быть кратно 15 минутам")
     if not timedelta(minutes=15) <= data.ends_at - start <= timedelta(hours=8):
         raise InvalidBooking("ends_at", "Длительность от 15 минут до 8 часов")
-    if start.weekday() >= 5:
+    if not working:
         raise InvalidBooking("starts_at", "Нерабочий день", "NON_WORKING_DAY")
 
 
-async def create(session, user_id, key, data):
+async def create(session, user_id, key, data, calendar):
+    # Не держим блокировки базы, пока внешний сервис отвечает.
+    working, stale = await calendar.working_day(data.starts_at.astimezone(MOSCOW).date())
     digest = sha256(data.model_dump_json().encode()).hexdigest()
     async with session.begin():
         # Сначала пользователь (лимит и ключ), затем комната (интервал).
@@ -40,14 +42,14 @@ async def create(session, user_id, key, data):
             raise NotFound("Переговорка не найдена")
         if not room.is_active:
             raise Conflict("RESOURCE_INACTIVE", "Переговорка недоступна")
-        validate_time(data)
+        validate_time(data, working)
         await repo.expire(session, datetime.now(MOSCOW))
         if await repo.occupied(session, room.id, data.starts_at, data.ends_at):
             raise Conflict("SLOT_TAKEN", "Время уже занято")
         if await repo.active_count(session, user_id) >= 5:
             raise Conflict("BOOKING_LIMIT_REACHED", "Уже есть пять активных броней")
 
-        booking = Booking(user_id=user_id, calendar_data_stale=True, **data.model_dump())
+        booking = Booking(user_id=user_id, calendar_data_stale=stale, **data.model_dump())
         try:
             await repo.save(session, booking)
         except IntegrityError as exc:

@@ -31,10 +31,11 @@ async def list_resources(session, active, limit, offset):
     )}
 
 
-async def availability(session, resource_id, day):
+async def availability(session, resource_id, day, calendar):
+    working, _ = await calendar.working_day(day)
     room = await get_resource(session, resource_id)
     result = Availability(resource_id=resource_id, date=day, slots=[])
-    if not room.is_active or day.weekday() >= 5:
+    if not room.is_active or not working:
         return result
     if day == day.max:
         raise InvalidBooking("date", "Дата выходит за допустимые границы")

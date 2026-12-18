@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Header, Path, Query, Response
 from pydantic import AwareDatetime
 
-from app.dependencies import CurrentUser, Session
+from app.dependencies import Calendar, CurrentUser, Session
 from app.errors import InvalidRequest
 from app.schemas import BookingList, BookingResponse, BookingStatus, CreateBookingRequest
 from app.services import bookings
@@ -15,7 +15,7 @@ BookingId = Annotated[int, Path(gt=0, le=2**63 - 1)]
 
 @router.post("", operation_id="createBooking", status_code=201)
 async def create_booking(
-    data: CreateBookingRequest, session: Session, user: CurrentUser, response: Response,
+    data: CreateBookingRequest, session: Session, user: CurrentUser, calendar: Calendar, response: Response,
     key: UUID | None = Header(None, alias="Idempotency-Key"),
     legacy_key: UUID | None = Header(None, alias="X-Idempotency-Key"),
 ) -> BookingResponse:
@@ -23,7 +23,7 @@ async def create_booking(
         raise InvalidRequest("Укажите Idempotency-Key")
     if key and legacy_key and key != legacy_key:
         raise InvalidRequest("Переданы разные ключи идемпотентности")
-    result = await bookings.create(session, user.id, key or legacy_key, data)
+    result = await bookings.create(session, user.id, key or legacy_key, data, calendar)
     response.headers["Location"] = f"/api/v1/bookings/{result.id}"
     return result
 

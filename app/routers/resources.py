@@ -4,7 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Path, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.dependencies import CurrentUser, Session, require_admin
+from app.dependencies import Calendar, CurrentUser, Session, require_admin
 from app.schemas import Availability, Pagination
 from app.services import resources
 
@@ -57,6 +57,7 @@ async def get_resource(resource_id: ResourceId, session: Session, user: CurrentU
 
 @router.get("/{resource_id}/availability", operation_id="getResourceAvailability")
 async def availability(
-    resource_id: ResourceId, session: Session, user: CurrentUser, day: date = Query(alias="date"),
+    resource_id: ResourceId, session: Session, user: CurrentUser,
+    calendar: Calendar, day: date = Query(alias="date"),
 ) -> Availability:
-    return await resources.availability(session, resource_id, day)
+    return await resources.availability(session, resource_id, day, calendar)

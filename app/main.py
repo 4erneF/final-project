@@ -3,9 +3,11 @@ import logging
 from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timezone
 
+import httpx
 from fastapi import FastAPI
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.calendar_client import WorkCalendar
 from app.config import settings
 from app.db import SessionLocal, engine
 from app.handlers import register_handlers
@@ -25,14 +27,19 @@ async def cancel_expired():
 
 @asynccontextmanager
 async def lifespan(app):
-    task = asyncio.create_task(cancel_expired())
-    try:
-        yield
-    finally:
-        task.cancel()
-        with suppress(asyncio.CancelledError):
-            await task
-        await engine.dispose()
+    timeout = httpx.Timeout(2.0, connect=1.0, read=2.0)
+    async with httpx.AsyncClient(
+        base_url=str(settings.calendar_base_url), timeout=timeout, trust_env=False
+    ) as client:
+        app.state.calendar = WorkCalendar(client)
+        task = asyncio.create_task(cancel_expired())
+        try:
+            yield
+        finally:
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
+            await engine.dispose()
 
 
 app = FastAPI(title="Meeting Room Booking API", version="1.0.0", lifespan=lifespan)

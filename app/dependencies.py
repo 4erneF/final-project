@@ -1,9 +1,10 @@
 from typing import Annotated
 
-from fastapi import Depends
+from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.calendar_client import WorkCalendar
 from app.db import get_session
 from app.errors import Forbidden, Unauthorized
 from app.models import User
@@ -29,3 +30,10 @@ async def require_admin(user: CurrentUser) -> User:
     if not user.is_admin:
         raise Forbidden("Создавать переговорки может только администратор")
     return user
+
+
+async def get_calendar(request: Request) -> WorkCalendar:
+    return request.app.state.calendar
+
+
+Calendar = Annotated[WorkCalendar, Depends(get_calendar)]
