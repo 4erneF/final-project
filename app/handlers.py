@@ -4,7 +4,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from app.errors import ServiceError
+from app.errors import Conflict, InvalidBooking, ServiceError
 
 
 def error_response(status, code, message, details=None):
@@ -23,7 +23,11 @@ def error_response(status, code, message, details=None):
 def register_handlers(app: FastAPI):
     @app.exception_handler(ServiceError)
     async def service_error(request: Request, exc: ServiceError):
-        codes = {"UNAUTHORIZED": 401, "FORBIDDEN": 403}
+        if isinstance(exc, InvalidBooking):
+            return error_response(422, exc.code, str(exc), exc.details)
+        if isinstance(exc, Conflict):
+            return error_response(409, exc.code, str(exc))
+        codes = {"INVALID_REQUEST": 400, "UNAUTHORIZED": 401, "FORBIDDEN": 403, "NOT_FOUND": 404}
         return error_response(codes.get(exc.code, 500), exc.code, str(exc))
 
     @app.exception_handler(RequestValidationError)

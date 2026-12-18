@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 from app.config import Settings
 from app.models import Booking, Resource, User
+from app.repositories.bookings import expire
 from app.repositories.resources import lock_resource
 
 
@@ -98,3 +99,24 @@ async def test_two_users_compete_for_same_slot():
                 await session.execute(delete(Resource).where(Resource.id == room_id))
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_expire_only_overdue_pending(room_session):
+    session, room_id, user_id = room_session
+    now = datetime.now(timezone.utc)
+    rows = []
+    for index, (age, status) in enumerate([(14, "pending"), (15, "pending"), (16, "confirmed")]):
+        start = now + timedelta(hours=index + 1)
+        rows.append(Booking(
+            resource_id=room_id, user_id=user_id, status=status,
+            created_at=now - timedelta(minutes=age),
+            starts_at=start, ends_at=start + timedelta(hours=1),
+        ))
+    session.add_all(rows)
+    await session.flush()
+    await expire(session, now)
+    statuses = await session.scalars(
+        select(Booking.status).where(Booking.resource_id == room_id).order_by(Booking.starts_at)
+    )
+    assert statuses.all() == ["pending", "cancelled", "confirmed"]
