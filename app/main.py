@@ -12,7 +12,7 @@ from app.config import settings
 from app.db import SessionLocal, engine
 from app.handlers import register_handlers
 from app.repositories.bookings import expire
-from app.routers import auth, bookings, resources, system
+from app.routers import auth, bookings, equipment, resources, system
 
 
 async def cancel_expired():
@@ -45,5 +45,5 @@ async def lifespan(app):
 app = FastAPI(title="Meeting Room Booking API", version="1.0.0", lifespan=lifespan)
 app.state.settings = settings
 register_handlers(app)
-for router in (system.router, auth.router, resources.router, bookings.router):
+for router in (system.router, auth.router, resources.router, equipment.router, bookings.router):
     app.include_router(router, prefix="/api/v1")

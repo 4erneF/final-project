@@ -23,9 +23,9 @@ async def get_resource(session, resource_id):
     return room
 
 
-async def list_resources(session, active, limit, offset):
+async def list_resources(session, active, limit, offset, equipment=None):
     limit = min(limit, 100)
-    rooms, total = await resources.page(session, active, limit, offset)
+    rooms, total = await resources.page(session, active, limit, offset, equipment)
     return {"data": rooms, "pagination": Pagination(
         limit=limit, offset=offset, total=total, has_more=offset + limit < total
     )}

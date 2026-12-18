@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Path, Query, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.dependencies import Calendar, CurrentUser, Session, require_admin
-from app.schemas import Availability, Pagination
+from app.schemas import Availability, EquipmentKind, Pagination
 from app.services import resources
 
 router = APIRouter(prefix="/resources", tags=["resources"])
@@ -45,9 +45,10 @@ class ResourceList(BaseModel):
 @router.get("", operation_id="listResources")
 async def list_resources(
     session: Session, user: CurrentUser, is_active: bool | None = None,
+    equipment: EquipmentKind | None = None,
     limit: int = Query(20, ge=1), offset: int = Query(0, ge=0, le=2**63 - 1),
 ) -> ResourceList:
-    return await resources.list_resources(session, is_active, limit, offset)
+    return await resources.list_resources(session, is_active, limit, offset, equipment)
 
 
 @router.get("/{resource_id}", operation_id="getResource")

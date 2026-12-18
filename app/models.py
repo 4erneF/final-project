@@ -69,3 +69,15 @@ class BookingRequest(Base):
     key: Mapped[UUID] = mapped_column(primary_key=True)
     request_hash: Mapped[str] = mapped_column(String(64))
     response: Mapped[dict] = mapped_column(JSONB)
+
+
+class Equipment(Base):
+    __tablename__ = "equipment"
+    __table_args__ = (
+        CheckConstraint("kind IN ('projector', 'board', 'video')", name="valid_equipment_kind"),
+        Index("ix_equipment_kind_room", "kind", "resource_id"),
+    )
+
+    resource_id: Mapped[int] = mapped_column(ForeignKey("resources.id", ondelete="CASCADE"),
+                                             primary_key=True)
+    kind: Mapped[str] = mapped_column(String(16), primary_key=True)

@@ -28,7 +28,7 @@ CurrentUser = Annotated[User, Depends(current_user)]
 
 async def require_admin(user: CurrentUser) -> User:
     if not user.is_admin:
-        raise Forbidden("Создавать переговорки может только администратор")
+        raise Forbidden("Для этой операции нужны права администратора")
     return user
 
 

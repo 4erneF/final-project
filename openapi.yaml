@@ -23,6 +23,8 @@ tags:
     description: Получение токена
   - name: resources
     description: Переговорки
+  - name: equipment
+    description: Оснащение переговорок
   - name: bookings
     description: Брони
   - name: system
@@ -62,6 +64,12 @@ paths:
       parameters:
         - $ref: "#/components/parameters/Limit"
         - $ref: "#/components/parameters/Offset"
+        - name: equipment
+          in: query
+          description: Отобрать комнаты с указанным оборудованием.
+          schema:
+            $ref: "#/components/schemas/EquipmentKind"
+          example: projector
         - name: is_active
           in: query
           required: false
@@ -348,6 +356,96 @@ paths:
               schema:
                 $ref: "#/components/schemas/HealthResponse"
 
+  /resources/{resource_id}/equipment:
+    parameters:
+      - $ref: "#/components/parameters/ResourceId"
+    get:
+      tags: [equipment]
+      operationId: listEquipment
+      summary: Получить список оборудования переговорки
+      responses:
+        "200":
+          description: Оборудование в порядке названий типов
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EquipmentResponse"
+              example: [{resource_id: 1, kind: projector}]
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+    post:
+      tags: [equipment]
+      operationId: addEquipment
+      summary: Добавить оборудование в переговорку
+      description: Доступно администратору. Каждый вид можно добавить один раз.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EquipmentCreate"
+            example: {kind: projector}
+      responses:
+        "201":
+          description: Оборудование добавлено
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EquipmentResponse"
+              example: {resource_id: 1, kind: projector}
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Такое оборудование уже есть в комнате (EQUIPMENT_EXISTS)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+
+  /resources/{resource_id}/equipment/{kind}:
+    parameters:
+      - $ref: "#/components/parameters/ResourceId"
+      - name: kind
+        in: path
+        required: true
+        schema:
+          $ref: "#/components/schemas/EquipmentKind"
+        example: board
+    delete:
+      tags: [equipment]
+      operationId: removeEquipment
+      summary: Удалить оборудование из переговорки
+      description: Администратор может убрать оборудование, если нет текущих и будущих активных броней.
+      responses:
+        "204":
+          description: Оборудование удалено
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: У комнаты есть действующие брони (EQUIPMENT_IN_USE)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+
 components:
 
   securitySchemes:
@@ -410,6 +508,25 @@ components:
       example: "7c9e6679-7425-40de-944b-e07fc1f90ae7"
 
   schemas:
+    EquipmentKind:
+      type: string
+      enum: [projector, board, video]
+      description: Проектор, доска или видеоконференцсвязь.
+    EquipmentCreate:
+      type: object
+      required: [kind]
+      properties:
+        kind:
+          $ref: "#/components/schemas/EquipmentKind"
+    EquipmentResponse:
+      type: object
+      required: [resource_id, kind]
+      properties:
+        resource_id:
+          type: integer
+          format: int64
+        kind:
+          $ref: "#/components/schemas/EquipmentKind"
 
     TokenRequest:
       type: object
